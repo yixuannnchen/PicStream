@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>圖片處理工具</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* 滾動條美化 */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #fdfbf7;
+      border-radius: 999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #c2b5a3;
+      border-radius: 999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #a3937f;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fadeIn {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="relative min-h-screen bg-[#f3eee6] py-12 px-4 sm:px-6 lg:px-8 font-sans antialiased text-[#3e2f24] overflow-x-hidden">
+
+  <!-- 浮動通知 Toast 容器 -->
+  <div id="toast-container" class="fixed top-6 right-6 z-50 flex flex-col gap-3 max-w-sm"></div>
+
+  <div class="max-w-4xl mx-auto space-y-8 relative z-10">
+    
+    <!-- 網頁標頭區 (韓系手帳風格) -->
+    <div class="text-center space-y-3">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#e8e0d5] border border-[#ded5c5] text-xs font-semibold text-[#5a4538] tracking-wide shadow-sm">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#8c6d58] animate-pulse"></i>
+        暖沙可可版
+      </div>
+      
+      <h1 class="text-4xl md:text-5xl font-black text-[#3e2f24] tracking-tight flex items-center justify-center gap-3 drop-shadow-sm">
+        <i data-lucide="refresh-cw" class="w-9 h-9 text-[#8c6d58] animate-spin [animation-duration:15s]"></i>
+        圖片處理工具
+      </h1>
+      
+      <p class="max-w-xl mx-auto text-xs md:text-sm text-[#705e52] font-semibold leading-relaxed">
+        提供 HEIC/WebP 批次格式轉換、長截圖拼接、九宮格裁切與動態 GIF 製作。
+      </p>
+
+      <div class="flex flex-wrap justify-center gap-3 pt-1 text-[11px] text-[#806f62] font-bold">
+        <span class="flex items-center gap-1.5 bg-[#e8e0d5]/60 border border-[#ded5c5] px-3.5 py-1.5 rounded-full shadow-sm">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> 本地隱私安全
+        </span>
+        <span class="flex items-center gap-1.5 bg-[#e8e0d5]/60 border border-[#ded5c5] px-3.5 py-1.5 rounded-full shadow-sm">
+          <i data-lucide="zap" class="w-4 h-4 text-amber-600"></i> 智慧壓縮優化
+        </span>
+        <span class="flex items-center gap-1.5 bg-[#e8e0d5]/60 border border-[#ded5c5] px-3.5 py-1.5 rounded-full shadow-sm">
+          <i data-lucide="layers" class="w-4 h-4 text-[#8c6d58]"></i> 四合一工具包
+        </span>
+      </div>
+    </div>
+
+    <!-- 本地開啟安全提示卡 (若使用 file:// 開啟時顯示) -->
+    <div id="file-protocol-warning" class="hidden bg-[#fbebe9] border border-[#f3c2bc] px-5 py-4 rounded-3xl shadow-sm flex items-start gap-3 max-w-2xl mx-auto animate-fadeIn">
+      <i data-lucide="alert-triangle" class="h-5 w-5 text-rose-600 flex-shrink-0 mt-0.5 animate-bounce"></i>
+      <div>
+        <h4 class="text-xs font-bold text-rose-800">檢測到您目前直接在電腦雙擊開啟網頁！</h4>
+        <p class="text-[11px] text-rose-700/90 mt-1 leading-relaxed font-medium">
+          由於瀏覽器的安全隱私限制（CORS Rule），使用雙擊本地開啟可能導致 <strong>HEIC 轉檔失敗或卡死</strong>。建議您將本工具部署至 <strong>GitHub Pages / Netlify</strong>，或在本機架設 Local Server 運行。
+        </p>
+      </div>
+    </div>
+
+    <!-- 功能分頁切換導覽列 -->
+    <div class="grid grid-cols-2 md:grid-cols-4 p-1.5 bg-[#e8e0d5] border border-[#ded5c5] rounded-3xl max-w-2xl mx-auto gap-2 shadow-inner">
+      <button onclick="switchTab('convert')" id="tab-convert" class="flex items-center justify-center gap-2 py-3 px-1 rounded-2xl text-xs font-bold transition-all duration-300 bg-[#5a4538] text-white shadow-md border border-[#3e2f24]/10">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        批次格式轉換
+      </button>
+      
+      <button onclick="switchTab('stitch')" id="tab-stitch" class="flex items-center justify-center gap-2 py-3 px-1 rounded-2xl text-xs font-bold transition-all duration-300 text-[#5a4538] hover:text-[#3e2f24] hover:bg-[#ebdcc9]/50 border border-transparent">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+        長截圖與拼接
+      </button>
+
+      <button onclick="switchTab('grid')" id="tab-grid" class="flex items-center justify-center gap-2 py-3 px-1 rounded-2xl text-xs font-bold transition-all duration-300 text-[#5a4538] hover:text-[#3e2f24] hover:bg-[#ebdcc9]/50 border border-transparent">
+        <i data-lucide="scissors" class="w-4 h-4"></i>
+        社群九宮格切圖
+      </button>
+
+      <button onclick="switchTab('gif')" id="tab-gif" class="flex items-center justify-center gap-2 py-3 px-1 rounded-2xl text-xs font-bold transition-all duration-300 text-[#5a4538] hover:text-[#3e2f24] hover:bg-[#ebdcc9]/50 border border-transparent">
+        <i data-lucide="film" class="w-4 h-4"></i>
+        圖片轉 GIF
+      </button>
+    </div>
+
+    <!-- 外部依賴載入警告 -->
+    <div id="loader-banner" class="bg-[#ebdcc9]/80 border border-[#ded5c5] px-5 py-4 rounded-3xl shadow-sm animate-pulse flex items-start gap-3 max-w-xl mx-auto">
+      <i data-lucide="loader-2" class="h-5 w-5 text-[#8c6d58] flex-shrink-0 mt-0.5 animate-spin"></i>
+      <div>
+        <h4 class="text-xs font-bold text-[#5a4538]">正在準備地端的高效能影像處理引擎...</h4>
+        <p class="text-[11px] text-[#705e52] mt-1 leading-relaxed">
+          正在從全球安全節點載入解碼模組 (heic2any, JSZip, gifshot)，完成後本提示將自動關閉。
+        </p>
+      </div>
+    </div>
+
+    <!-- ================= 1. 批次格式轉換 ================= -->
+    <div id="panel-convert" class="tab-panel space-y-8 animate-fadeIn">
+      <!-- 拖曳區 -->
+      <div id="drop-zone-convert" class="relative overflow-hidden flex justify-center px-6 pt-12 pb-14 border-2 border-dashed rounded-3xl transition-all duration-300 cursor-pointer shadow-sm border-[#c2b5a3] bg-[#fdfbf7] hover:border-[#8c6d58] hover:bg-[#fcf8f0]">
+        <div class="relative space-y-4 text-center pointer-events-none">
+          <div class="mx-auto w-16 h-16 rounded-2xl bg-[#f0e6d6] border border-[#ded5c5] flex items-center justify-center shadow-sm">
+            <i data-lucide="upload-cloud" class="h-8 w-8 text-[#8c6d58]"></i>
+          </div>
+          <div class="space-y-1">
+            <p class="text-base font-bold text-[#3e2f24]">
+              拖曳照片到這裡，或 <span class="text-[#8c6d58] hover:text-[#5a4538] underline underline-offset-4 decoration-[#8c6d58]/50">點擊上傳</span>
+            </p>
+            <p class="text-xs text-[#705e52]">支援 HEIC, WebP, PNG, JPEG, GIF 等格式</p>
+          </div>
+        </div>
+        <input type="file" id="input-convert" multiple accept="image/*,.heic" class="hidden">
+      </div>
+
+      <!-- 工作台 -->
+      <div id="workbench-convert" class="hidden bg-[#fdfbf7] border border-[#ded5c5] shadow-xl rounded-3xl overflow-hidden divide-y divide-[#ded5c5]/80">
+        <div class="px-6 py-5 flex justify-between items-center bg-[#ebdcc9]/30">
+          <h3 id="title-convert-list" class="text-base font-bold text-[#3e2f24]">格式轉換處理名單（共 0 張）</h3>
+          <button onclick="clearAllConvert()" class="text-xs font-bold text-rose-700 border border-rose-200 hover:bg-rose-50 px-4 py-1.5 rounded-full transition-all">全部清空</button>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- 輸出格式 -->
+          <div class="space-y-3">
+            <span class="flex items-center gap-2 text-xs font-bold text-[#8c6d58]">
+              <span class="flex items-center justify-center w-5 h-5 rounded-full bg-[#e8e0d5] text-[10px] border border-[#ded5c5]">1</span>
+              選擇輸出的圖片格式
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <button onclick="setTargetFormat('image/jpeg')" id="fmt-jpeg" class="relative flex flex-col items-start p-4 rounded-2xl border text-left transition-all duration-200 border-[#5a4538] bg-[#5a4538]/5 shadow-sm text-[#3e2f24] ring-1 ring-[#5a4538]/20">
+                <div class="chk-icon absolute top-3.5 right-3.5 bg-[#5a4538] text-white p-0.5 rounded-full border-[#ded5c5]"><i data-lucide="check" class="w-3 h-3"></i></div>
+                <span class="font-extrabold text-sm">JPEG (.jpg)</span>
+                <span class="text-[11px] mt-1.5 opacity-80 leading-relaxed text-[#705e52]">高相容性，自動補實體白底</span>
+              </button>
+              
+              <button onclick="setTargetFormat('image/png')" id="fmt-png" class="relative flex flex-col items-start p-4 rounded-2xl border text-left transition-all duration-200 border-[#ded5c5] hover:border-[#8c6d58] bg-[#fdfbf7] text-[#5a4538]">
+                <div class="chk-icon absolute top-3.5 right-3.5 w-4 h-4 rounded-full border-2 border-[#ded5c5]"></div>
+                <span class="font-extrabold text-sm">PNG (.png)</span>
+                <span class="text-[11px] mt-1.5 opacity-80 leading-relaxed text-[#705e52]">支援透明度，適合去背圖</span>
+              </button>
+
+              <button onclick="setTargetFormat('image/webp')" id="fmt-webp" class="relative flex flex-col items-start p-4 rounded-2xl border text-left transition-all duration-200 border-[#ded5c5] hover:border-[#8c6d58] bg-[#fdfbf7] text-[#5a4538]">
+                <div class="chk-icon absolute top-3.5 right-3.5 w-4 h-4 rounded-full border-2 border-[#ded5c5]"></div>
+                <span class="font-extrabold text-sm">WebP (.webp)</span>
+                <span class="text-[11px] mt-1.5 opacity-80 leading-relaxed text-[#705e52]">新一代演算法，檔案極小</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 命名規則 -->
+          <div class="space-y-3 pt-5 border-t border-[#ded5c5]">
+            <span class="flex items-center gap-2 text-xs font-bold text-[#8c6d58]">
+              <span class="flex items-center justify-center w-5 h-5 rounded-full bg-[#e8e0d5] text-[10px] border border-[#ded5c5]">2</span>
+              設定檔名輸出規則
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+              <button onclick="setNamingMode('original')" id="name-orig" class="relative py-3 px-4 rounded-xl border text-xs font-bold transition-all flex items-center justify-start gap-2.5 border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm ring-1 ring-[#5a4538]/20">
+                <div class="chk-dot bg-[#5a4538] text-white p-0.5 rounded-full border-[#ded5c5]"><i data-lucide="check" class="w-3 h-3"></i></div>
+                保留照片原始檔名
+              </button>
+              <button onclick="setNamingMode('custom')" id="name-cust" class="relative py-3 px-4 rounded-xl border text-xs font-bold transition-all flex items-center justify-start gap-2.5 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">
+                <div class="chk-dot w-4 h-4 rounded-full border-2 border-[#ded5c5]"></div>
+                批次自訂命名規則
+              </button>
+            </div>
+            
+            <div id="custom-name-field" class="hidden pl-1 animate-slideDown animate-fadeIn">
+              <input type="text" id="batch-prefix" placeholder="輸入自訂前綴，例「2026旅遊」，將自動命名為「2026旅遊_01.jpg」" class="w-full px-4 py-2.5 bg-[#fdfbf7] border border-[#ded5c5] focus:border-[#5a4538] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5a4538]/20 text-sm text-[#3e2f24] transition-all">
+            </div>
+          </div>
+        </div>
+
+        <!-- 檔案清單 -->
+        <ul id="list-convert" class="divide-y divide-[#ded5c5]/60 max-h-72 overflow-y-auto custom-scrollbar"></ul>
+
+        <!-- 底部控制 -->
+        <div class="bg-[#ebdcc9]/20 px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div id="download-wrapper-convert" class="w-full sm:w-auto">
+            <div class="text-sm text-[#705e52] flex items-center gap-2 font-semibold">
+              <i data-lucide="sparkles" class="w-4 h-4 text-[#8c6d58]"></i>
+              <span>設定妥當後，點選右方啟動按鈕</span>
+            </div>
+          </div>
+          <button onclick="startConversion()" id="btn-run-convert" class="w-full sm:w-auto flex items-center justify-center gap-2.5 px-7 py-3.5 text-sm font-bold rounded-2xl text-white bg-gradient-to-r from-[#5a4538] to-[#785c4b] hover:from-[#48372c] hover:to-[#5e493b] shadow-md transition-all hover:-translate-y-0.5 active:scale-98">
+            <i data-lucide="play" class="w-4.5 h-4.5"></i> 啟動批次無失真轉檔
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 2. 長截圖與拼接 ================= -->
+    <div id="panel-stitch" class="tab-panel hidden space-y-8 animate-fadeIn">
+      <div id="drop-zone-stitch" class="relative overflow-hidden flex justify-center px-6 pt-12 pb-14 border-2 border-dashed rounded-3xl transition-all duration-300 cursor-pointer shadow-sm border-[#c2b5a3] bg-[#fdfbf7] hover:border-[#8c6d58] hover:bg-[#fcf8f0]">
+        <div class="relative space-y-4 text-center pointer-events-none">
+          <div class="mx-auto w-16 h-16 rounded-2xl bg-[#f0e6d6] border border-[#ded5c5] flex items-center justify-center shadow-sm">
+            <i data-lucide="layers" class="h-8 w-8 text-[#8c6d58]"></i>
+          </div>
+          <div class="space-y-1">
+            <p class="text-base font-bold text-[#3e2f24]">
+              放入需要拼接的多張相片，或 <span class="text-[#8c6d58] hover:text-[#5a4538] underline underline-offset-4 decoration-[#8c6d58]/50">點擊上傳</span>
+            </p>
+            <p class="text-xs text-[#705e52]">上傳後可自由上下排序相片，客製化對齊與間隙</p>
+          </div>
+        </div>
+        <input type="file" id="input-stitch" multiple accept="image/*,.heic" class="hidden">
+      </div>
+
+      <div id="workbench-stitch" class="hidden grid grid-cols-1 md:grid-cols-12 gap-8 animate-fadeIn">
+        <!-- 左：排序 -->
+        <div class="md:col-span-7 bg-[#fdfbf7] border border-[#ded5c5] p-5 rounded-3xl shadow-lg flex flex-col space-y-4">
+          <div class="flex justify-between items-center pb-3 border-b border-[#ded5c5]/80">
+            <h3 id="title-stitch-count" class="text-sm font-bold text-[#3e2f24] flex items-center gap-2">
+              <i data-lucide="grid" class="w-4 h-4 text-[#8c6d58]"></i> 相片拼接排序 (0)
+            </h3>
+            <button onclick="clearAllStitch()" class="text-xs font-bold text-rose-700 border border-rose-200 hover:bg-rose-50 px-3 py-1.5 rounded-full transition-all">清空列表</button>
+          </div>
+
+          <ul id="list-stitch" class="space-y-3 max-h-[380px] overflow-y-auto custom-scrollbar pr-1"></ul>
+
+          <button onclick="document.getElementById('input-stitch').click()" class="w-full py-3 border border-dashed border-[#c2b5a3] hover:border-[#8c6d58] bg-[#fdfbf7]/50 hover:bg-[#fcf8f0] rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-[#5a4538] transition-all">
+            <i data-lucide="plus" class="w-4 h-4"></i> 追加更多照片
+          </button>
+        </div>
+
+        <!-- 右：拼接設定 -->
+        <div class="md:col-span-5 flex flex-col justify-between bg-[#fdfbf7] border border-[#ded5c5] p-6 rounded-3xl shadow-lg space-y-6">
+          <div class="space-y-5">
+            <h3 class="text-sm font-bold text-[#3e2f24] flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-[#8c6d58]"></i> 拼接設定
+            </h3>
+
+            <!-- 方向 -->
+            <div class="space-y-2">
+              <label class="text-[11px] font-bold text-[#705e52]">拼接方向</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="setStitchDirection('vertical')" id="dir-vert" class="relative py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm font-extrabold ring-1 ring-[#5a4538]/20">
+                  <i data-lucide="check" class="chk-svg w-3.5 h-3.5 text-[#8c6d58]"></i> 直式縱向 (長截圖)
+                </button>
+                <button onclick="setStitchDirection('horizontal')" id="dir-horiz" class="relative py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">
+                  <i data-lucide="check" class="chk-svg hidden w-3.5 h-3.5 text-[#8c6d58]"></i> 橫式橫向 (並排圖片)
+                </button>
+              </div>
+            </div>
+
+            <!-- 對齊方式 -->
+            <div class="space-y-2">
+              <label id="align-label" class="text-[11px] font-bold text-[#705e52]">圖片寬度等比例對齊</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="setStitchAlign('maxWidth')" id="align-max" class="py-2 rounded-lg border text-center transition-all font-bold text-[10px] border-[#5a4538] bg-[#5a4538]/10 text-[#3e2f24] font-extrabold ring-1 ring-[#5a4538]/20">最大尺度</button>
+                <button onclick="setStitchAlign('minWidth')" id="align-min" class="py-2 rounded-lg border text-center transition-all font-bold text-[10px] border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">最小尺度</button>
+                <button onclick="setStitchAlign('firstWidth')" id="align-first" class="py-2 rounded-lg border text-center transition-all font-bold text-[10px] border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">首圖尺度</button>
+              </div>
+            </div>
+
+            <!-- 間距 -->
+            <div class="space-y-2">
+              <div class="flex justify-between items-center text-[11px] font-bold text-[#705e52]">
+                <span>相片間隙間距 (Gap)</span>
+                <span id="label-stitch-gap" class="bg-[#ebdcc9]/40 border border-[#ded5c5] px-2.5 py-0.5 rounded-lg text-[10px] text-[#5a4538] font-bold">0 px</span>
+              </div>
+              <input type="range" id="input-stitch-gap" min="0" max="100" value="0" class="w-full accent-[#5a4538] bg-[#e8e0d5] h-1.5 rounded-lg appearance-none cursor-pointer border border-[#ded5c5]">
+            </div>
+
+            <!-- 顏色與格式 -->
+            <div class="grid grid-cols-2 gap-3 pt-4 border-t border-[#ded5c5]">
+              <div class="space-y-2">
+                <label class="text-[11px] font-bold text-[#705e52] flex items-center gap-1.5">
+                  <i data-lucide="paintbrush" class="w-3.5 h-3.5 text-[#8c6d58]"></i> 拼接背景底色
+                </label>
+                <div class="flex items-center gap-2">
+                  <input type="color" id="input-stitch-color" value="#ffffff" class="w-8 h-8 rounded-lg bg-transparent border border-[#ded5c5] cursor-pointer p-0.5 shadow-md">
+                  <span id="label-stitch-color" class="text-[10px] uppercase font-mono text-[#705e52] font-semibold">#ffffff</span>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <label class="text-[11px] font-bold text-[#705e52]">輸出格式</label>
+                <select id="select-stitch-format" class="w-full bg-[#fdfbf7] border border-[#ded5c5] rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer focus:border-[#5a4538] text-[#3e2f24]">
+                  <option value="image/jpeg">JPEG (.jpg)</option>
+                  <option value="image/png">PNG (.png)</option>
+                  <option value="image/webp">WebP (.webp)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 執行 -->
+          <div id="stitch-exec-area" class="space-y-4 pt-4 border-t border-[#ded5c5]">
+            <button onclick="startStitching()" id="btn-run-stitch" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold rounded-2xl text-white bg-gradient-to-r from-[#5a4538] to-[#785c4b] hover:from-[#48372c] hover:to-[#5e493b] shadow-md transition-all hover:-translate-y-0.5">
+              <i data-lucide="layers" class="w-4 h-4"></i> 開始高清拼接
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 3. 社群九宮格切圖 ================= -->
+    <div id="panel-grid" class="tab-panel hidden space-y-8 animate-fadeIn">
+      <div id="drop-zone-grid" class="relative overflow-hidden flex justify-center px-6 pt-12 pb-14 border-2 border-dashed rounded-3xl transition-all duration-300 cursor-pointer shadow-sm border-[#c2b5a3] bg-[#fdfbf7] hover:border-[#8c6d58] hover:bg-[#fcf8f0]">
+        <div class="relative space-y-4 text-center pointer-events-none">
+          <div class="mx-auto w-16 h-16 rounded-2xl bg-[#f0e6d6] border border-[#ded5c5] flex items-center justify-center shadow-sm">
+            <i data-lucide="scissors" class="h-8 w-8 text-[#8c6d58]"></i>
+          </div>
+          <div class="space-y-1">
+            <p class="text-base font-bold text-[#3e2f24]">
+              放入需要切割拼貼的照片，或 <span class="text-[#8c6d58] hover:text-[#5a4538] underline underline-offset-4 decoration-[#8c6d58]/50">點擊上傳</span>
+            </p>
+            <p class="text-xs text-[#705e52]">裁切成社群九宮格、四宮格等多種自訂比例配置</p>
+          </div>
+        </div>
+        <input type="file" id="input-grid" accept="image/*,.heic" class="hidden">
+      </div>
+
+      <div id="workbench-grid" class="hidden grid grid-cols-1 md:grid-cols-12 gap-8 animate-fadeIn">
+        <!-- 左：預覽 -->
+        <div class="md:col-span-7 bg-[#fdfbf7] border border-[#ded5c5] p-6 rounded-3xl shadow-lg flex flex-col items-center justify-center relative min-h-[380px]">
+          <span class="absolute top-4 left-4 flex items-center gap-1.5 px-3 py-1 bg-[#ebdcc9]/40 border border-[#ded5c5] text-[10px] font-bold rounded-lg shadow-sm text-[#5a4538]">
+            <i data-lucide="grid" class="w-3.5 h-3.5"></i> 網格分割線即時預覽
+          </span>
+
+          <div id="grid-loader-spinner" class="hidden py-20 flex flex-col items-center gap-3">
+            <i data-lucide="loader-2" class="w-8 h-8 text-[#8c6d58] animate-spin"></i>
+            <p class="text-xs font-bold text-[#705e52]">正在解碼並讀取 Apple HEIC 照片...</p>
+          </div>
+
+          <div id="grid-img-container" class="relative overflow-hidden rounded-2xl max-w-full border border-[#ded5c5] bg-[#fdfbf7] mt-8 shadow-inner">
+            <img id="img-grid-raw" src="" alt="Raw" class="max-h-[350px] w-auto object-contain block">
+            <div id="grid-preview-overlay" class="absolute inset-0 grid pointer-events-none"></div>
+          </div>
+
+          <button onclick="resetGridSelector()" class="mt-5 text-[10px] font-bold text-rose-700 bg-[#fdfbf7] border border-[#f3c2bc] hover:bg-rose-50 px-4 py-1.5 rounded-full transition-all">重新更換照片</button>
+        </div>
+
+        <!-- 右：設定 -->
+        <div class="md:col-span-5 flex flex-col justify-between bg-[#fdfbf7] border border-[#ded5c5] p-6 rounded-3xl shadow-lg space-y-6">
+          <div class="space-y-5">
+            <h3 class="text-sm font-bold text-[#3e2f24] flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-[#8c6d58]"></i> 切割配置設定
+            </h3>
+
+            <!-- 比例 -->
+            <div class="space-y-2">
+              <label class="text-[11px] font-bold text-[#705e52]">選擇切片比例配置</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="setGridType('3x3')" id="grid-3x3" class="relative p-3.5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center font-bold border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm ring-1 ring-[#5a4538]/20">
+                  <div class="chk-icon-grid absolute top-2 right-2 bg-[#5a4538] text-white p-0.5 rounded-full"><i data-lucide="check" class="w-2.5 h-2.5"></i></div>
+                  <span class="text-xs font-extrabold">九宮格 (3x3)</span>
+                  <span class="text-[9px] opacity-75 mt-1 text-[#705e52]">IG 排版經典</span>
+                </button>
+                <button onclick="setGridType('3x2')" id="grid-3x2" class="relative p-3.5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center font-bold border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">
+                  <div class="chk-icon-grid absolute top-2 right-2 w-3.5 h-3.5 rounded-full border-[#ded5c5]"></div>
+                  <span class="text-xs font-extrabold">六宮格 (3x2)</span>
+                  <span class="text-[9px] opacity-75 mt-1 text-[#705e52]">大版橫幅</span>
+                </button>
+                <button onclick="setGridType('3x1')" id="grid-3x1" class="relative p-3.5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center font-bold border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">
+                  <div class="chk-icon-grid absolute top-2 right-2 w-3.5 h-3.5 rounded-full border-[#ded5c5]"></div>
+                  <span class="text-xs font-extrabold">三宮格 (3x1)</span>
+                  <span class="text-[9px] opacity-75 mt-1 text-[#705e52]">故事三橫幅</span>
+                </button>
+                <button onclick="setGridType('2x2')" id="grid-2x2" class="relative p-3.5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center font-bold border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">
+                  <div class="chk-icon-grid absolute top-2 right-2 w-3.5 h-3.5 rounded-full border-[#ded5c5]"></div>
+                  <span class="text-xs font-extrabold">四宮格 (2x2)</span>
+                  <span class="text-[9px] opacity-75 mt-1 text-[#705e52]">方格切塊</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 格式 -->
+            <div class="space-y-2 pt-4 border-t border-[#ded5c5]">
+              <label class="text-[11px] font-bold text-[#705e52]">儲存切片格式</label>
+              <div class="flex gap-2">
+                <button onclick="setGridFormat('image/jpeg')" id="grid-fmt-jpeg" class="relative flex-1 py-2.5 rounded-xl border text-xs text-center font-bold transition-all flex items-center justify-center gap-1 border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm ring-1 ring-[#5a4538]/20">
+                  <i data-lucide="check" class="w-3.5 h-3.5 text-[#5a4538]"></i> JPEG
+                </button>
+                <button onclick="setGridFormat('image/png')" id="grid-fmt-png" class="relative flex-1 py-2.5 rounded-xl border text-xs text-center font-bold transition-all flex items-center justify-center gap-1 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">
+                  PNG
+                </button>
+                <button onclick="setGridFormat('image/webp')" id="grid-fmt-webp" class="relative flex-1 py-2.5 rounded-xl border text-xs text-center font-bold transition-all flex items-center justify-center gap-1 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]">
+                  WebP
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 執行 -->
+          <div id="grid-exec-area" class="space-y-4 pt-4 border-t border-[#ded5c5]">
+            <button onclick="startGridSplit()" id="btn-run-grid" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold rounded-2xl text-white bg-[#5a4538] hover:bg-[#48372c] transition-all">
+              <i data-lucide="scissors" class="w-4 h-4"></i> 開始高清九格切圖
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 4. 圖片轉 GIF ================= -->
+    <div id="panel-gif" class="tab-panel hidden space-y-8 animate-fadeIn">
+      <div id="drop-zone-gif" class="relative overflow-hidden flex justify-center px-6 pt-12 pb-14 border-2 border-dashed rounded-3xl transition-all duration-300 cursor-pointer shadow-sm border-[#c2b5a3] bg-[#fdfbf7] hover:border-[#8c6d58] hover:bg-[#fcf8f0]">
+        <div class="relative space-y-4 text-center pointer-events-none">
+          <div class="mx-auto w-16 h-16 rounded-2xl bg-[#f0e6d6] border border-[#ded5c5] flex items-center justify-center shadow-sm">
+            <i data-lucide="film" class="h-8 w-8 text-[#8c6d58] animate-pulse"></i>
+          </div>
+          <div class="space-y-1">
+            <p class="text-base font-bold text-[#3e2f24]">
+              放入需要製作成動態 GIF 的多張照片，或 <span class="text-[#8c6d58] hover:text-[#5a4538] underline underline-offset-4 decoration-[#8c6d58]/50">點擊上傳</span>
+            </p>
+            <p class="text-xs text-[#705e52]">上傳後可自由上下排序影格、設定顯示延遲與尺寸</p>
+          </div>
+        </div>
+        <input type="file" id="input-gif" multiple accept="image/*,.heic" class="hidden">
+      </div>
+
+      <div id="workbench-gif" class="hidden grid grid-cols-1 md:grid-cols-12 gap-8 animate-fadeIn">
+        <!-- 左：排序 -->
+        <div class="md:col-span-7 bg-[#fdfbf7] border border-[#ded5c5] p-5 rounded-3xl shadow-lg flex flex-col space-y-4">
+          <div class="flex justify-between items-center pb-3 border-b border-[#ded5c5]/80">
+            <h3 id="title-gif-count" class="text-sm font-bold text-[#3e2f24] flex items-center gap-2">
+              <i data-lucide="grid" class="w-4 h-4 text-[#8c6d58]"></i> GIF 動畫影格排序 (0)
+            </h3>
+            <button onclick="clearAllGif()" class="text-xs font-bold text-rose-700 border border-rose-200 hover:bg-rose-50 px-3 py-1.5 rounded-full transition-all">清空列表</button>
+          </div>
+
+          <ul id="list-gif" class="space-y-3 max-h-[380px] overflow-y-auto custom-scrollbar pr-1"></ul>
+
+          <button onclick="document.getElementById('input-gif').click()" class="w-full py-3 border border-dashed border-[#c2b5a3] hover:border-[#8c6d58] bg-[#fdfbf7]/50 hover:bg-[#fcf8f0] rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-[#5a4538] transition-all">
+            <i data-lucide="plus" class="w-4 h-4"></i> 追加更多影格圖片
+          </button>
+        </div>
+
+        <!-- 右：設定 -->
+        <div class="md:col-span-5 flex flex-col justify-between bg-[#fdfbf7] border border-[#ded5c5] p-6 rounded-3xl shadow-lg space-y-6">
+          <div class="space-y-5">
+            <h3 class="text-sm font-bold text-[#3e2f24] flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-[#8c6d58]"></i> 動態 GIF 設定
+            </h3>
+
+            <!-- 時間延遲 -->
+            <div class="space-y-2">
+              <div class="flex justify-between items-center text-[11px] font-bold text-[#705e52]">
+                <span class="flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5 text-[#8c6d58]"></i> 影格顯示時間 (Delay)</span>
+                <span id="label-gif-delay" class="bg-[#ebdcc9]/40 border border-[#ded5c5] px-2.5 py-0.5 rounded-lg text-[10px] text-[#5a4538] font-bold">0.5 秒</span>
+              </div>
+              <input type="range" id="input-gif-delay" min="100" max="4000" step="100" value="500" class="w-full accent-[#5a4538] bg-[#e8e0d5] h-1.5 rounded-lg appearance-none cursor-pointer border border-[#ded5c5]">
+            </div>
+
+            <!-- GIF 輸出尺寸 -->
+            <div class="space-y-3 pt-4 border-t border-[#ded5c5]">
+              <label class="text-[11px] font-bold text-[#705e52] flex items-center gap-1.5">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-[#8c6d58]"></i> 自訂 GIF 動圖尺寸
+              </label>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1">
+                  <span class="text-[10px] text-slate-500">寬度 (Width)</span>
+                  <div class="relative">
+                    <input type="number" id="input-gif-width" min="50" max="1280" value="500" class="w-full px-3 py-1.5 bg-[#fdfbf7] border border-[#ded5c5] rounded-lg text-xs outline-none focus:border-[#5a4538] text-[#3e2f24]">
+                    <span class="absolute right-2.5 top-1.5 text-[9px] text-[#705e52] font-bold">px</span>
+                  </div>
+                </div>
+
+                <div class="space-y-1">
+                  <span class="text-[10px] text-slate-500">高度 (Height)</span>
+                  <div class="relative">
+                    <input type="number" id="input-gif-height" min="50" max="1280" value="500" class="w-full px-3 py-1.5 bg-[#fdfbf7] border border-[#ded5c5] rounded-lg text-xs outline-none focus:border-[#5a4538] text-[#3e2f24]">
+                    <span class="absolute right-2.5 top-1.5 text-[9px] text-[#705e52] font-bold">px</span>
+                  </div>
+                </div>
+              </div>
+              <span class="block text-[9px] text-[#8c6d58] leading-relaxed">
+                ⚠️ 提示：較大的尺寸會延長 GIF 製作時間並增加檔案大小。建議維持在 500px 以下。
+              </span>
+            </div>
+          </div>
+
+          <!-- 執行 -->
+          <div id="gif-exec-area" class="space-y-4 pt-4 border-t border-[#ded5c5]">
+            <button onclick="startCreatingGif()" id="btn-run-gif" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold rounded-2xl text-white bg-[#5a4538] hover:bg-[#48372c] transition-all">
+              <i data-lucide="film" class="w-4 h-4"></i> 開始製作動態 GIF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ================= 全局狀態 =================
+    const state = {
+      activeTab: 'convert',
+      scriptsLoaded: false,
+      // 轉換
+      convertFiles: [],
+      isConverting: false,
+      isPackingZip: false,
+      zipUrl: null,
+      targetFormat: 'image/jpeg',
+      namingMode: 'original',
+      batchPrefix: '',
+      // 拼接
+      stitchFiles: [],
+      stitchDirection: 'vertical',
+      stitchAlign: 'maxWidth',
+      stitchGap: 0,
+      stitchBgColor: '#ffffff',
+      stitchFormat: 'image/jpeg',
+      isStitching: false,
+      stitchResultUrl: null,
+      // 切圖
+      gridFile: null,
+      gridPreviewUrl: null,
+      isHeicProcessing: false,
+      gridType: '3x3',
+      gridFormat: 'image/jpeg',
+      isSplitting: false,
+      gridZipUrl: null,
+      // GIF
+      gifFiles: [],
+      gifDelay: 500,
+      gifWidth: 500,
+      gifHeight: 500,
+      isGifCreating: false,
+      gifResultUrl: null
+    };
+
+    const $ = id => document.getElementById(id);
+
+    // ================= 基礎工具函數 =================
+    function getExtension(mimeType) {
+      switch(mimeType) {
+        case 'image/png': return '.png';
+        case 'image/webp': return '.webp';
+        case 'image/jpeg':
+        default:
+          return '.jpg';
+      }
+    }
+
+    // 獲取去副檔名後的主檔名
+    function getBaseName(filename) {
+      return filename.substring(0, filename.lastIndexOf('.')) || filename;
+    }
+
+    // 格式轉換狀態標籤說明
+    function getStatusLabel(status) {
+      const extName = getExtension(state.targetFormat).toUpperCase().replace('.', '');
+      switch(status) {
+        case 'pending': return `等待轉為 ${extName}`;
+        case 'converting': return '處理中...';
+        case 'decoding': return '解碼 HEIC 中...';
+        case 'done': return '轉檔完成';
+        case 'error': return '轉檔失敗';
+        default: return '';
+      }
+    }
+
+    // 獲取目前九宮格的行列結構
+    function getGridConfig() {
+      switch (state.gridType) {
+        case '3x2': return { rows: 2, cols: 3 };
+        case '3x1': return { rows: 1, cols: 3 };
+        case '2x2': return { rows: 2, cols: 2 };
+        case '3x3':
+        default:
+          return { rows: 3, cols: 3 };
+      }
+    }
+
+    // ================= 智慧環境監測 =================
+    function checkRuntimeEnvironment() {
+      if (window.location.protocol === 'file:') {
+        $('file-protocol-warning').classList.remove('hidden');
+      }
+    }
+
+    // ================= 輔助通知 =================
+    function showToast(message, type = 'info') {
+      const container = $('toast-container');
+      const toastId = 'toast-' + Math.random().toString(36).substr(2, 9);
+      
+      let icon = 'sparkles';
+      let iconColor = 'text-[#8c6d58]';
+      if (type === 'success') { icon = 'check-circle'; iconColor = 'text-emerald-600'; }
+      if (type === 'error') { icon = 'x-circle'; iconColor = 'text-rose-600'; }
+
+      const toastHtml = `
+        <div id="${toastId}" class="flex items-center gap-3 px-5 py-3.5 rounded-2xl border border-[#ded5c5] bg-[#fdfbf7] shadow-xl backdrop-blur-xl transition-all duration-300 transform translate-y-2 opacity-0">
+          <i data-lucide="${icon}" class="w-5 h-5 ${iconColor} flex-shrink-0"></i>
+          <p class="text-xs font-bold text-[#3e2f24]">${message}</p>
+        </div>
+      `;
+      container.insertAdjacentHTML('beforeend', toastHtml);
+      lucide.createIcons();
+
+      const el = $(toastId);
+      setTimeout(() => {
+        el.classList.remove('translate-y-2', 'opacity-0');
+      }, 50);
+
+      setTimeout(() => {
+        el.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => el.remove(), 300);
+      }, 4000);
+    }
+
+    // ================= 統一 HEIC 高相容解碼與多影格 HDR / Live Photo 支援 =================
+    async function decodeHeicToPngBlob(file) {
+      if (!window.heic2any) {
+        throw new Error("HEIC 解碼核心未就緒，請稍候重試");
+      }
+      try {
+        // 核心修正 1：建立專屬的 image/heic Blob，解決部分裝置（如 Windows/Android）檔案類型遺失與空 MIME 的問題
+        const heicBlob = new Blob([file], { type: 'image/heic' });
+        
+        // 核心修正 2：強制開啟 multiple: true 解構。iPhone HDR / 景深 / Live Photo 往往包含多個圖層影格，
+        // 若不開 multiple，解碼器會因不支援多圖層格式而直接拋出 "ERR_LIBHEIF format not supported"。
+        const resultBlob = await window.heic2any({
+          blob: heicBlob,
+          toType: "image/png",
+          multiple: true
+        });
+        
+        // 核心修正 3：智慧判斷並提取第一張高清主影格
+        const finalBlob = Array.isArray(resultBlob) ? resultBlob[0] : resultBlob;
+        if (!finalBlob) {
+          throw new Error("無法提取解碼後的影像影格");
+        }
+        return finalBlob;
+      } catch (e) {
+        console.error("heic2any 解碼失敗：", e);
+        const errorMsg = e && e.message ? e.message : String(e);
+        // 核心修正 4：不進行默默回退（避免輸出假 PNG 的 HEIC 原檔），拋出最真實且精確的解碼錯誤
+        throw new Error("HEIC 解碼失敗: " + errorMsg);
+      }
+    }
+
+    // 將 PNG Blob 轉換為 JPEG (支援自訂白底，防止 PNG 透明底轉 JPEG 變黑底的問題)
+    function pngToJpegBlob(pngBlob) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(pngBlob);
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          
+          canvas.toBlob((blob) => {
+            URL.revokeObjectURL(url);
+            if (blob) resolve(blob);
+            else reject(new Error('Canvas JPEG 封裝失敗'));
+          }, 'image/jpeg', 0.9);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('暫存圖片載入畫布失敗（可能為損壞的 PNG）'));
+        };
+        img.src = url;
+      });
+    }
+
+    // ================= 外部元件載入 (穩定版本備援 CDNs) =================
+    window.onload = function() {
+      checkRuntimeEnvironment();
+
+      // 使用 100% 存在且穩定的 CDN 載入 heic2any
+      const heicUrls = [
+        'https://cdn.jsdelivr.net/npm/heic2any@0.1.3/dist/heic2any.min.js',
+        'https://unpkg.com/heic2any@0.1.3/dist/heic2any.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js'
+      ];
+
+      const jszipUrls = [
+        'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+        'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+        'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js'
+      ];
+
+      const gifshotUrls = [
+        'https://cdnjs.cloudflare.com/ajax/libs/gifshot/0.3.2/gifshot.min.js',
+        'https://cdn.jsdelivr.net/npm/gifshot@0.3.2/dist/gifshot.min.js',
+        'https://unpkg.com/gifshot@0.3.2/dist/gifshot.min.js'
+      ];
+
+      function loadScriptWithFallback(urls, globalVarCheck) {
+        return new Promise((resolve, reject) => {
+          if (window[globalVarCheck]) { resolve(); return; }
+          let currentIndex = 0;
+          const tryLoadNext = () => {
+            if (currentIndex >= urls.length) {
+              reject(new Error(`Failed to load ${globalVarCheck}`));
+              return;
+            }
+            const src = urls[currentIndex];
+            const script = document.createElement('script');
+            script.src = src;
+            script.async = true;
+            script.onload = () => {
+              if (window[globalVarCheck]) resolve();
+              else { currentIndex++; tryLoadNext(); }
+            };
+            script.onerror = () => { currentIndex++; tryLoadNext(); };
+            document.head.appendChild(script);
+          };
+          tryLoadNext();
+        });
+      }
+
+      Promise.all([
+        loadScriptWithFallback(heicUrls, 'heic2any'),
+        loadScriptWithFallback(jszipUrls, 'JSZip'),
+        loadScriptWithFallback(gifshotUrls, 'gifshot')
+      ])
+      .then(() => {
+        state.scriptsLoaded = true;
+        $('loader-banner').classList.add('hidden');
+        lucide.createIcons();
+      })
+      .catch((err) => {
+        console.error(err);
+        state.scriptsLoaded = true; // 解鎖 workbench 介面
+        $('loader-banner').classList.add('hidden');
+        showToast("地端轉檔引擎載入超時，已改為啟動瀏覽器原生解碼。編譯大圖可能受限。", "info");
+      });
+
+      initEventListeners();
+      lucide.createIcons();
+    };
+
+    // ================= 分頁切換 =================
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+      $(`panel-${tabId}`).classList.remove('hidden');
+
+      const tabs = ['convert', 'stitch', 'grid', 'gif'];
+      tabs.forEach(t => {
+        const btn = $(`tab-${t}`);
+        if (t === tabId) {
+          btn.className = "flex items-center justify-center gap-2 py-3 px-1 rounded-2xl text-xs font-bold transition-all duration-300 bg-[#5a4538] text-white shadow-md border border-[#3e2f24]/10";
+        } else {
+          btn.className = "flex items-center justify-center gap-2 py-3 px-1 rounded-2xl text-xs font-bold transition-all duration-300 text-[#5a4538] hover:text-[#3e2f24] hover:bg-[#ebdcc9]/50 border border-transparent";
+        }
+      });
+      lucide.createIcons();
+    }
+
+    // ================= 核心手勢與元件監聽 =================
+    function initEventListeners() {
+      $('drop-zone-convert').onclick = () => $('input-convert').click();
+      $('input-convert').onchange = (e) => handleConvertFiles(e.target.files);
+      setupDragAndDrop('drop-zone-convert', handleConvertFiles);
+
+      $('drop-zone-stitch').onclick = () => $('input-stitch').click();
+      $('input-stitch').onchange = (e) => handleStitchFiles(e.target.files);
+      setupDragAndDrop('drop-zone-stitch', handleStitchFiles);
+
+      $('drop-zone-grid').onclick = () => $('input-grid').click();
+      $('input-grid').onchange = (e) => handleGridFileChange(e.target.files[0]);
+      setupDragAndDrop('drop-zone-grid', (files) => handleGridFileChange(files[0]));
+
+      $('drop-zone-gif').onclick = () => $('input-gif').click();
+      $('input-gif').onchange = (e) => handleGifFiles(e.target.files);
+      setupDragAndDrop('drop-zone-gif', handleGifFiles);
+
+      $('batch-prefix').oninput = (e) => {
+        state.batchPrefix = e.target.value;
+        setConvertZipUrl(null);
+      };
+
+      $('input-stitch-gap').oninput = (e) => {
+        state.stitchGap = parseInt(e.target.value);
+        $('label-stitch-gap').innerText = state.stitchGap + ' px';
+        setStitchResultUrl(null);
+      };
+
+      $('input-stitch-color').oninput = (e) => {
+        state.stitchBgColor = e.target.value;
+        $('label-stitch-color').innerText = state.stitchBgColor;
+        setStitchResultUrl(null);
+      };
+
+      $('select-stitch-format').onchange = (e) => {
+        state.stitchFormat = e.target.value;
+        setStitchResultUrl(null);
+      };
+
+      $('input-gif-delay').oninput = (e) => {
+        state.gifDelay = parseInt(e.target.value);
+        $('label-gif-delay').innerText = (state.gifDelay / 1000).toFixed(1) + ' 秒';
+        setGifResultUrl(null);
+      };
+
+      $('input-gif-width').oninput = (e) => {
+        state.gifWidth = Math.max(50, parseInt(e.target.value) || 500);
+        setGifResultUrl(null);
+      };
+      $('input-gif-height').oninput = (e) => {
+        state.gifHeight = Math.max(50, parseInt(e.target.value) || 500);
+        setGifResultUrl(null);
+      };
+
+      // 監聽視窗縮放以動態調整網格覆蓋層大小，防止跑位
+      window.addEventListener('resize', debounce(adjustGridOverlaySize, 100));
+
+      // 監聽圖片載入完成，校正九宮格分割線
+      $('img-grid-raw').addEventListener('load', adjustGridOverlaySize);
+    }
+
+    // 防抖函數
+    function debounce(func, wait) {
+      let timeout;
+      return function(...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => func.apply(this, args), wait);
+      };
+    }
+
+    // 智慧型網格像素級定位貼合演算法 (Dynamic Anchor Aligner)
+    function adjustGridOverlaySize() {
+      const img = $('img-grid-raw');
+      const overlay = $('grid-preview-overlay');
+      if (!img || !img.src || !overlay) return;
+
+      // 取得圖片載入後的渲染實際寬高與偏移量
+      const rect = img.getBoundingClientRect();
+      const container = $('grid-img-container');
+      const containerRect = container.getBoundingClientRect();
+
+      // 計算圖片在容器中的局部座標，實現完美的網格線貼合，避免錯位與縮水
+      const offsetLeft = rect.left - containerRect.left;
+      const offsetTop = rect.top - containerRect.top;
+
+      overlay.style.width = rect.width + 'px';
+      overlay.style.height = rect.height + 'px';
+      overlay.style.left = offsetLeft + 'px';
+      overlay.style.top = offsetTop + 'px';
+    }
+
+    function setupDragAndDrop(zoneId, callback) {
+      const zone = $(zoneId);
+      zone.ondragover = (e) => {
+        e.preventDefault();
+        zone.classList.add('border-[#8c6d58]', 'bg-[#ebdcc9]/30', 'scale-[1.01]');
+      };
+      zone.ondragleave = (e) => {
+        e.preventDefault();
+        zone.classList.remove('border-[#8c6d58]', 'bg-[#ebdcc9]/30', 'scale-[1.01]');
+      };
+      zone.ondrop = (e) => {
+        e.preventDefault();
+        zone.classList.remove('border-[#8c6d58]', 'bg-[#ebdcc9]/30', 'scale-[1.01]');
+        if (e.dataTransfer.files) {
+          callback(e.dataTransfer.files);
+        }
+      };
+    }
+
+
+    // ================= 1. 批次格式轉換 =================
+    function handleConvertFiles(newFiles) {
+      if (newFiles.length === 0) return;
+      const listData = Array.from(newFiles).map(file => {
+        const isHeic = file.name.toLowerCase().endsWith('.heic') || file.type === 'image/heic';
+        let previewUrl = null;
+        if (!isHeic) {
+          previewUrl = URL.createObjectURL(file);
+        }
+        return {
+          id: Math.random().toString(36).substr(2, 9),
+          originalFile: file,
+          name: file.name,
+          size: (file.size / 1024 / 1024).toFixed(2) + ' MB',
+          status: 'pending',
+          convertedBlob: null,
+          errorMessage: '',
+          previewUrl: previewUrl
+        };
+      });
+
+      state.convertFiles = [...state.convertFiles, ...listData];
+      setConvertZipUrl(null);
+      $('workbench-convert').classList.remove('hidden');
+      renderConvertList();
+    }
+
+    function removeConvertFile(id) {
+      const target = state.convertFiles.find(f => f.id === id);
+      if (target && target.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      state.convertFiles = state.convertFiles.filter(f => f.id !== id);
+      setConvertZipUrl(null);
+      if (state.convertFiles.length === 0) {
+        $('workbench-convert').classList.add('hidden');
+      } else {
+        renderConvertList();
+      }
+    }
+
+    function clearAllConvert() {
+      state.convertFiles.forEach(f => {
+        if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+      });
+      state.convertFiles = [];
+      setConvertZipUrl(null);
+      $('workbench-convert').classList.add('hidden');
+    }
+
+    function setTargetFormat(format) {
+      state.targetFormat = format;
+      setConvertZipUrl(null);
+      
+      const fmts = ['image/jpeg', 'image/png', 'image/webp'];
+      fmts.forEach(f => {
+        const btnId = f === 'image/jpeg' ? 'fmt-jpeg' : f === 'image/png' ? 'fmt-png' : 'fmt-webp';
+        const btn = $(btnId);
+        const chkIcon = btn.querySelector('.chk-icon');
+        if (f === format) {
+          btn.className = "relative flex flex-col items-start p-4 rounded-2xl border text-left transition-all duration-200 border-[#5a4538] bg-[#5a4538]/5 shadow-sm text-[#3e2f24] ring-1 ring-[#5a4538]/20";
+          chkIcon.className = "chk-icon absolute top-3.5 right-3.5 bg-[#5a4538] text-white p-0.5 rounded-full border-[#ded5c5]";
+          chkIcon.innerHTML = `<i data-lucide="check" class="w-3 h-3"></i>`;
+        } else {
+          btn.className = "relative flex flex-col items-start p-4 rounded-2xl border text-left transition-all duration-200 border-[#ded5c5] hover:border-[#8c6d58] bg-[#fdfbf7] text-[#5a4538]";
+          chkIcon.className = "chk-icon absolute top-3.5 right-3.5 w-4 h-4 rounded-full border-2 border-[#ded5c5]";
+          chkIcon.innerHTML = '';
+        }
+      });
+      
+      state.convertFiles = state.convertFiles.map(f => ({
+        ...f,
+        status: 'pending',
+        convertedBlob: null,
+        errorMessage: ''
+      }));
+      renderConvertList();
+      lucide.createIcons();
+    }
+
+    function setNamingMode(mode) {
+      state.namingMode = mode;
+      setConvertZipUrl(null);
+
+      const isCust = mode === 'custom';
+      $('custom-name-field').className = isCust ? "pl-1 animate-slideDown animate-fadeIn" : "hidden";
+
+      const origBtn = $('name-orig');
+      const custBtn = $('name-cust');
+
+      if (isCust) {
+        custBtn.className = "relative py-3 px-4 rounded-xl border text-xs font-bold transition-all flex items-center justify-start gap-2.5 border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm ring-1 ring-[#5a4538]/20";
+        custBtn.querySelector('.chk-dot').className = "chk-dot bg-[#5a4538] text-white p-0.5 rounded-full border-[#ded5c5]";
+        custBtn.querySelector('.chk-dot').innerHTML = `<i data-lucide="check" class="w-3 h-3"></i>`;
+
+        origBtn.className = "relative py-3 px-4 rounded-xl border text-xs font-bold transition-all flex items-center justify-start gap-2.5 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]";
+        origBtn.querySelector('.chk-dot').className = "chk-dot w-4 h-4 rounded-full border-2 border-[#ded5c5]";
+        origBtn.querySelector('.chk-dot').innerHTML = '';
+      } else {
+        origBtn.className = "relative py-3 px-4 rounded-xl border text-xs font-bold transition-all flex items-center justify-start gap-2.5 border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm ring-1 ring-[#5a4538]/20";
+        origBtn.querySelector('.chk-dot').className = "chk-dot bg-[#5a4538] text-white p-0.5 rounded-full border-[#ded5c5]";
+        origBtn.querySelector('.chk-dot').innerHTML = `<i data-lucide="check" class="w-3 h-3"></i>`;
+
+        custBtn.className = "relative py-3 px-4 rounded-xl border text-xs font-bold transition-all flex items-center justify-start gap-2.5 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]";
+        custBtn.querySelector('.chk-dot').className = "chk-dot w-4 h-4 rounded-full border-2 border-[#ded5c5]";
+        custBtn.querySelector('.chk-dot').innerHTML = '';
+      }
+      lucide.createIcons();
+    }
+
+    function renderConvertList() {
+      $('title-convert-list').innerText = `格式轉換處理名單（共 ${state.convertFiles.length} 張）`;
+      const ul = $('list-convert');
+      ul.innerHTML = '';
+
+      state.convertFiles.forEach((file) => {
+        let previewHtml = '';
+        if (file.previewUrl) {
+          previewHtml = `<img src="${file.previewUrl}" alt="" class="w-12 h-12 rounded-xl object-cover border border-[#ded5c5] bg-white">`;
+        } else {
+          previewHtml = `
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-[#ebdcc9] to-[#ded5c5] border border-[#ded5c5] flex flex-col items-center justify-center text-xs font-bold text-[#8c6d58]">
+              <span class="text-[10px] opacity-60">HEIC</span>
+              <i data-lucide="image" class="w-4 h-4 text-[#8c6d58] mt-0.5"></i>
+            </div>
+          `;
+        }
+
+        let statusClass = 'text-slate-500 bg-slate-100 border-slate-200';
+        let statusIcon = '<div class="w-5 h-5 rounded-full border-2 border-slate-300 flex-shrink-0"></div>';
+        if (file.status === 'converting' || file.status === 'decoding') {
+          statusClass = 'text-[#8c6d58] bg-[#fcf8f0] border-[#ded5c5] animate-pulse';
+          statusIcon = '<i data-lucide="loader-2" class="w-5 h-5 text-[#8c6d58] animate-spin flex-shrink-0"></i>';
+        } else if (file.status === 'done') {
+          statusClass = 'text-emerald-700 bg-emerald-50 border-emerald-200';
+          statusIcon = '<i data-lucide="check-circle" class="w-5 h-5 text-emerald-600 flex-shrink-0"></i>';
+        } else if (file.status === 'error') {
+          statusClass = 'text-rose-700 bg-rose-50 border-rose-200';
+          statusIcon = '<i data-lucide="x-circle" class="w-5 h-5 text-rose-600 flex-shrink-0"></i>';
+        }
+
+        const errorHtml = file.status === 'error' ? `
+          <p class="text-xs text-rose-600 mt-1 flex items-center gap-1 font-semibold">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5 flex-shrink-0"></i> ${file.errorMessage}
+          </p>
+        ` : '';
+
+        const liHtml = `
+          <li class="px-6 py-4 flex items-center justify-between hover:bg-[#ebdcc9]/10 transition-colors">
+            <div class="flex items-center flex-1 min-w-0">
+              <div class="mr-4 flex-shrink-0">${previewHtml}</div>
+              <div class="truncate mr-4 flex-1">
+                <p class="text-sm font-bold text-[#3e2f24] truncate">${file.name}</p>
+                <p class="text-xs text-[#705e52] mt-0.5">${file.size}</p>
+                ${errorHtml}
+              </div>
+            </div>
+            <div class="flex items-center gap-4 flex-shrink-0">
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full border ${statusClass}">
+                ${file.status === 'decoding' ? '解碼 HEIC 中...' : getStatusLabel(file.status)}
+              </span>
+              ${statusIcon}
+              <button onclick="removeConvertFile('${file.id}')" class="p-2 text-[#705e52] hover:text-rose-600 rounded-xl transition-all">
+                <i data-lucide="trash-2" class="w-4.5 h-4.5"></i>
+              </button>
+            </div>
+          </li>
+        `;
+        ul.insertAdjacentHTML('beforeend', liHtml);
+      });
+      lucide.createIcons();
+    }
+
+    function setConvertZipUrl(url) {
+      state.zipUrl = url;
+      const wrap = $('download-wrapper-convert');
+      if (url) {
+        wrap.innerHTML = `
+          <a href="${url}" download="${state.batchPrefix.trim() || 'converted_photos'}.zip" class="w-full sm:w-auto flex items-center justify-center gap-2.5 px-6 py-3.5 text-sm font-bold rounded-2xl text-white bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 shadow-lg hover:shadow-emerald-500/20 transition-all hover:-translate-y-0.5 active:scale-95 animate-fadeIn">
+            <i data-lucide="download" class="w-4.5 h-4.5"></i>
+            下載 ZIP 壓縮檔
+          </a>
+        `;
+      } else {
+        // 安全單層字面量構造，防止巢狀解析引發的 SyntaxError
+        let statusContent = '';
+        if (state.isPackingZip) {
+          statusContent = `
+            <i data-lucide="loader-2" class="w-4.5 h-4.5 animate-spin text-[#8c6d58]"></i>
+            <span class="font-semibold text-[#5a4538]">正在打包壓縮檔...</span>
+          `;
+        } else {
+          statusContent = `
+            <i data-lucide="sparkles" class="w-4.5 h-4.5 text-[#8c6d58]"></i>
+            <span>設定妥當後，點選右方啟動按鈕</span>
+          `;
+        }
+        wrap.innerHTML = `
+          <div class="text-sm text-[#705e52] flex items-center gap-2">
+            ${statusContent}
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    // 將 PNG Canvas 轉換為 WebP Blob
+    function blobToWebp(blob) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(blob);
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          canvas.toBlob((resultBlob) => {
+            URL.revokeObjectURL(url);
+            if (resultBlob) resolve(resultBlob);
+            else reject(new Error('Canvas WebP 封裝失敗'));
+          }, 'image/webp', 0.9);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('暫存圖片載入畫布失敗（可能為損壞的 PNG）'));
+        };
+        img.src = url;
+      });
+    }
+
+    async function convertSingleFile(fileObj, targetMime) {
+      const file = fileObj.originalFile;
+      const isHeic = file.name.toLowerCase().endsWith('.heic') || file.type === 'image/heic';
+      
+      try {
+        if (isHeic) {
+          // 強制標記解碼中並重繪 UI
+          fileObj.status = 'decoding';
+          renderConvertList();
+          await new Promise(r => setTimeout(r, 100));
+
+          // 核心修復：先完美將 HEIC 解碼成 PNG 中介 Blob (已啟用 multiple 智慧容錯)
+          const pngBlob = await decodeHeicToPngBlob(file);
+
+          if (targetMime === 'image/png') {
+            return pngBlob;
+          } else if (targetMime === 'image/jpeg') {
+            // PNG 轉成 JPEG (Canvas填白底防止黑底)
+            return await pngToJpegBlob(pngBlob);
+          } else {
+            // PNG 轉成 WebP
+            return await blobToWebp(pngBlob);
+          }
+        } else {
+          return new Promise((resolve, reject) => {
+            const img = new Image();
+            const url = URL.createObjectURL(file);
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              // 智慧等比例縮圖預防大圖 OOM
+              const maxDim = 3000;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) {
+                  h = (maxDim / w) * h;
+                  w = maxDim;
+                } else {
+                  w = (maxDim / h) * w;
+                  h = maxDim;
+                }
+              }
+              canvas.width = w;
+              canvas.height = h;
+              
+              const ctx = canvas.getContext('2d');
+              if (targetMime === 'image/jpeg') {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, w, h);
+              }
+              ctx.drawImage(img, 0, 0, w, h);
+              canvas.toBlob((blob) => {
+                URL.revokeObjectURL(url);
+                if (blob) resolve(blob);
+                else reject(new Error('畫布轉檔失敗'));
+              }, targetMime, 0.9);
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(url);
+              reject(new Error('影像載入失敗'));
+            };
+            img.src = url;
+          });
+        }
+      } catch (err) {
+        throw err;
+      }
+    }
+
+    async function startConversion() {
+      if (!state.scriptsLoaded) {
+        showToast("轉檔核心載入中，請稍候再試。", "info");
+        return;
+      }
+      state.isConverting = true;
+      setConvertZipUrl(null);
+      
+      const runBtn = $('btn-run-convert');
+      runBtn.disabled = true;
+      runBtn.innerHTML = `<i data-lucide="loader-2" class="w-4.5 h-4.5 animate-spin"></i> 正在批次處裡中...`;
+      lucide.createIcons();
+
+      for (let i = 0; i < state.convertFiles.length; i++) {
+        if (state.convertFiles[i].status === 'done') continue;
+        
+        state.convertFiles[i].status = 'converting';
+        renderConvertList();
+        
+        await new Promise(r => requestAnimationFrame(r));
+
+        try {
+          const blob = await convertSingleFile(state.convertFiles[i], state.targetFormat);
+          state.convertFiles[i].convertedBlob = blob;
+          state.convertFiles[i].status = 'done';
+        } catch (error) {
+          console.error(error);
+          state.convertFiles[i].status = 'error';
+          state.convertFiles[i].errorMessage = error.message || '轉換失敗';
+        }
+        renderConvertList();
+      }
+
+      state.isConverting = false;
+      runBtn.disabled = false;
+      runBtn.innerHTML = `<i data-lucide="play" class="w-4.5 h-4.5"></i> 啟動批次無失真轉檔`;
+      lucide.createIcons();
+
+      const successfulFiles = state.convertFiles.filter(f => f.status === 'done' && f.convertedBlob);
+      if (successfulFiles.length > 0) {
+        generateZip(successfulFiles);
+      } else {
+        showToast("無成功的轉換檔案可供打包。", "error");
+      }
+    }
+
+    async function generateZip(successfulFiles) {
+      state.isPackingZip = true;
+      setConvertZipUrl(null);
+      try {
+        const zip = new window.JSZip();
+        const ext = getExtension(state.targetFormat);
+        const padLength = Math.max(2, String(successfulFiles.length).length);
+
+        successfulFiles.forEach((fileObj, index) => {
+          let newName;
+          if (state.namingMode === 'custom' && state.batchPrefix.trim()) {
+            const paddedIndex = String(index + 1).padStart(padLength, '0');
+            newName = `${state.batchPrefix.trim()}_${paddedIndex}${ext}`;
+          } else {
+            const baseName = getBaseName(fileObj.name);
+            newName = `${baseName}${ext}`;
+          }
+          zip.file(newName, fileObj.convertedBlob);
+        });
+
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(zipBlob);
+        setConvertZipUrl(url);
+        showToast("批次轉檔與 ZIP 打包完成！", "success");
+      } catch (err) {
+        console.error(err);
+        showToast("打包壓縮檔時發生錯誤。", "error");
+      } finally {
+        state.isPackingZip = false;
+        setConvertZipUrl(state.zipUrl);
+      }
+    }
+
+
+    // ================= 2. 長截圖與拼接 =================
+    async function handleStitchFiles(newFiles) {
+      if (newFiles.length === 0) return;
+      setStitchResultUrl(null);
+
+      const listObjects = [];
+      for (let i = 0; i < newFiles.length; i++) {
+        const file = newFiles[i];
+        const isHeic = file.name.toLowerCase().endsWith('.heic') || file.type === 'image/heic';
+        let previewUrl = null;
+
+        if (isHeic) {
+          if (!state.scriptsLoaded) {
+            showToast("解碼模組準備中，請稍候...", "info");
+            continue;
+          }
+          try {
+            const pngBlob = await decodeHeicToPngBlob(file);
+            previewUrl = URL.createObjectURL(pngBlob);
+          } catch (e) {
+            console.error(e);
+            showToast(`無法解析 HEIC 照片: ${file.name}`, "error");
+            continue;
+          }
+        } else {
+          previewUrl = URL.createObjectURL(file);
+        }
+
+        const dims = await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ width: img.width, height: img.height });
+          img.onerror = () => resolve({ width: 0, height: 0 });
+          img.src = previewUrl;
+        });
+
+        listObjects.push({
+          id: Math.random().toString(36).substr(2, 9),
+          originalFile: file,
+          name: file.name,
+          previewUrl: previewUrl,
+          size: (file.size / 1024 / 1024).toFixed(2) + ' MB',
+          width: dims.width,
+          height: dims.height
+        });
+      }
+
+      state.stitchFiles = [...state.stitchFiles, ...listObjects];
+      $('workbench-stitch').classList.remove('hidden');
+      renderStitchList();
+      showToast(`成功匯入 ${listObjects.length} 張照片！`, "success");
+    }
+
+    function removeStitchFile(id) {
+      const target = state.stitchFiles.find(f => f.id === id);
+      if (target && target.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      state.stitchFiles = state.stitchFiles.filter(f => f.id !== id);
+      setStitchResultUrl(null);
+      if (state.stitchFiles.length === 0) {
+        $('workbench-stitch').classList.add('hidden');
+      } else {
+        renderStitchList();
+      }
+    }
+
+    // 長截圖上下排序
+    function moveStitchUp(index) {
+      if (index === 0) return;
+      const copy = [...state.stitchFiles];
+      const temp = copy[index];
+      copy[index] = copy[index - 1];
+      copy[index - 1] = temp;
+      state.stitchFiles = copy;
+      setStitchResultUrl(null);
+      renderStitchList();
+    }
+
+    function moveStitchDown(index) {
+      if (index === state.stitchFiles.length - 1) return;
+      const copy = [...state.stitchFiles];
+      const temp = copy[index];
+      copy[index] = copy[index + 1];
+      copy[index + 1] = temp;
+      state.stitchFiles = copy;
+      setStitchResultUrl(null);
+      renderStitchList();
+    }
+
+    function clearAllStitch() {
+      state.stitchFiles.forEach(f => {
+        if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+      });
+      state.stitchFiles = [];
+      setStitchResultUrl(null);
+      $('workbench-stitch').classList.add('hidden');
+    }
+
+    function setStitchDirection(dir) {
+      state.stitchDirection = dir;
+      setStitchResultUrl(null);
+      
+      const isVert = dir === 'vertical';
+      $('align-label').innerText = isVert ? '圖片寬度等比例對齊' : '圖片高度等比例對齊';
+
+      const vertBtn = $('dir-vert');
+      const horizBtn = $('dir-horiz');
+
+      if (isVert) {
+        vertBtn.className = "relative py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm font-extrabold ring-1 ring-[#5a4538]/20";
+        vertBtn.querySelector('.chk-svg').classList.remove('hidden');
+
+        horizBtn.className = "relative py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]";
+        horizBtn.querySelector('.chk-svg').classList.add('hidden');
+      } else {
+        horizBtn.className = "relative py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm font-extrabold ring-1 ring-[#5a4538]/20";
+        horizBtn.querySelector('.chk-svg').classList.remove('hidden');
+
+        vertBtn.className = "relative py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]";
+        vertBtn.querySelector('.chk-svg').classList.add('hidden');
+      }
+      lucide.createIcons();
+    }
+
+    function setStitchAlign(align) {
+      state.stitchAlign = align;
+      setStitchResultUrl(null);
+
+      const aligns = ['maxWidth', 'minWidth', 'firstWidth'];
+      aligns.forEach(a => {
+        const btnId = a === 'maxWidth' ? 'align-max' : a === 'minWidth' ? 'align-min' : 'align-first';
+        const btn = $(btnId);
+        if (a === align) {
+          btn.className = "py-2 rounded-lg border text-center transition-all font-bold text-[10px] border-[#5a4538] bg-[#5a4538]/10 text-[#3e2f24] font-extrabold ring-1 ring-[#5a4538]/20";
+        } else {
+          btn.className = "py-2 rounded-lg border text-center transition-all font-bold text-[10px] border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]";
+        }
+      });
+    }
+
+    function renderStitchList() {
+      $('title-stitch-count').innerText = `相片拼接排序（${state.stitchFiles.length}）`;
+      const ul = $('list-stitch');
+      ul.innerHTML = '';
+
+      state.stitchFiles.forEach((file, idx) => {
+        const liHtml = `
+          <li class="flex items-center justify-between p-3 bg-[#ebdcc9]/20 border border-[#ded5c5]/40 rounded-2xl hover:bg-[#ebdcc9]/40 transition-all">
+            <div class="flex items-center gap-3 truncate flex-1 mr-2">
+              <span class="text-xs font-bold text-[#8c6d58] w-5 text-center">#${idx + 1}</span>
+              <img src="${file.previewUrl}" alt="" class="w-12 h-12 rounded-xl object-cover border border-[#ded5c5] bg-white shadow-inner">
+              <div class="truncate flex-1">
+                <p class="text-xs font-bold text-[#3e2f24] truncate">${file.name}</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">${file.width} x ${file.height} • ${file.size}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <button onclick="moveStitchUp(${idx})" ${idx === 0 ? 'disabled' : ''} class="p-1.5 text-slate-400 bg-white border border-[#ded5c5] hover:border-[#8c6d58] hover:text-[#8c6d58] rounded-lg disabled:opacity-20 active:scale-95" title="上移">
+                <i data-lucide="arrow-up" class="w-4.5 h-4.5"></i>
+              </button>
+              <button onclick="moveStitchDown(${idx})" ${idx === state.stitchFiles.length - 1 ? 'disabled' : ''} class="p-1.5 text-slate-400 bg-white border border-[#ded5c5] hover:border-[#8c6d58] hover:text-[#8c6d58] rounded-lg disabled:opacity-20 active:scale-95" title="下移">
+                <i data-lucide="arrow-down" class="w-4.5 h-4.5"></i>
+              </button>
+              <button onclick="removeStitchFile('${file.id}')" class="p-1.5 text-rose-500 bg-white border border-[#ded5c5] hover:border-rose-600 hover:bg-rose-50 rounded-lg active:scale-95" title="移除">
+                <i data-lucide="trash-2" class="w-4.5 h-4.5"></i>
+              </button>
+            </div>
+          </li>
+        `;
+        ul.insertAdjacentHTML('beforeend', liHtml);
+      });
+      lucide.createIcons();
+    }
+
+    function setStitchResultUrl(url) {
+      state.stitchResultUrl = url;
+      const area = $('stitch-exec-area');
+      if (url) {
+        area.innerHTML = `
+          <div class="space-y-4 animate-fadeIn">
+            <a href="${url}" download="stitched_photo_${Date.now()}${getExtension(state.stitchFormat)}" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-xs font-bold rounded-2xl text-white bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 shadow-lg active:scale-95 transition-all">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              下載高清拼接圖
+            </a>
+
+            <div class="space-y-1.5 bg-[#ebdcc9]/20 p-3 rounded-2xl border border-[#ded5c5]">
+              <span class="text-[10px] font-bold text-[#8c6d58] flex items-center gap-1">
+                <i data-lucide="check" class="w-4 h-4"></i> 高清拼接完成預覽
+              </span>
+              <div class="max-h-[140px] overflow-auto rounded-xl border border-[#ded5c5] bg-white mt-1.5 custom-scrollbar p-1.5">
+                <img src="${url}" alt="Stitched Result" class="max-w-full h-auto mx-auto object-contain">
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        area.innerHTML = `
+          <button onclick="startStitching()" id="btn-run-stitch" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold rounded-2xl text-white bg-gradient-to-r from-[#5a4538] to-[#785c4b] hover:from-[#48372c] hover:to-[#5e493b] shadow-md transition-all hover:-translate-y-0.5">
+            <i data-lucide="layers" class="w-4 h-4"></i> 開始高清拼接
+          </button>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    async function startStitching() {
+      if (state.stitchFiles.length < 2) {
+        showToast("長截圖拼接至少需要 2 張照片！", "info");
+        return;
+      }
+      state.isStitching = true;
+      setStitchResultUrl(null);
+
+      // 智慧解鎖線程
+      await new Promise(r => requestAnimationFrame(r));
+
+      try {
+        const loadedImages = await Promise.all(
+          state.stitchFiles.map(fileObj => {
+            return new Promise((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => resolve({ img, width: fileObj.width, height: fileObj.height });
+              img.onerror = () => reject(new Error(`無法讀取圖片: ${fileObj.name}`));
+              img.src = fileObj.previewUrl;
+            });
+          })
+        );
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        let finalWidth = 0;
+        let finalHeight = 0;
+
+        const maxStitchDim = 6000;
+
+        if (state.stitchDirection === 'vertical') {
+          let targetWidth = loadedImages[0].width;
+          if (state.stitchAlign === 'maxWidth') {
+            targetWidth = Math.max(...loadedImages.map(img => img.width));
+          } else if (state.stitchAlign === 'minWidth') {
+            targetWidth = Math.min(...loadedImages.map(img => img.width));
+          } else if (state.stitchAlign === 'firstWidth') {
+            targetWidth = loadedImages[0].width;
+          }
+
+          if (targetWidth > maxStitchDim) targetWidth = maxStitchDim;
+
+          const scaledImages = loadedImages.map(item => {
+            const scale = targetWidth / item.width;
+            return {
+              img: item.img,
+              width: targetWidth,
+              height: item.height * scale
+            };
+          });
+
+          const totalGap = (scaledImages.length - 1) * state.stitchGap;
+          finalWidth = targetWidth;
+          finalHeight = scaledImages.reduce((sum, item) => sum + item.height, 0) + totalGap;
+
+          canvas.width = finalWidth;
+          canvas.height = finalHeight;
+
+          ctx.fillStyle = state.stitchBgColor;
+          ctx.fillRect(0, 0, finalWidth, finalHeight);
+
+          let currentY = 0;
+          scaledImages.forEach((item) => {
+            ctx.drawImage(item.img, 0, currentY, item.width, item.height);
+            currentY += item.height + state.stitchGap;
+          });
+
+        } else {
+          let targetHeight = loadedImages[0].height;
+          if (state.stitchAlign === 'maxWidth') {
+            targetHeight = Math.max(...loadedImages.map(img => img.height));
+          } else if (state.stitchAlign === 'minWidth') {
+            targetHeight = Math.min(...loadedImages.map(img => img.height));
+          } else if (state.stitchAlign === 'firstWidth') {
+            targetHeight = loadedImages[0].height;
+          }
+
+          if (targetHeight > maxStitchDim) targetHeight = maxStitchDim;
+
+          const scaledImages = loadedImages.map(item => {
+            const scale = targetHeight / item.height;
+            return {
+              img: item.img,
+              width: item.width * scale,
+              height: targetHeight
+            };
+          });
+
+          const totalGap = (scaledImages.length - 1) * state.stitchGap;
+          finalWidth = scaledImages.reduce((sum, item) => sum + item.width, 0) + totalGap;
+          finalHeight = targetHeight;
+
+          canvas.width = finalWidth;
+          canvas.height = finalHeight;
+
+          ctx.fillStyle = state.stitchBgColor;
+          ctx.fillRect(0, 0, finalWidth, finalHeight);
+
+          let currentX = 0;
+          scaledImages.forEach((item) => {
+            ctx.drawImage(item.img, currentX, 0, item.width, item.height);
+            currentX += item.width + state.stitchGap;
+          });
+        }
+
+        canvas.toBlob((blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            setStitchResultUrl(url);
+            showToast("長截圖拼接完成！", "success");
+          } else {
+            showToast("輸出圖片時發生畫布繪製錯誤", "error");
+          }
+          state.isStitching = false;
+        }, state.stitchFormat, 0.92);
+
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || "拼接失敗，請重試", "error");
+        state.isStitching = false;
+        setStitchResultUrl(null);
+      }
+    }
+
+
+    // ================= 3. 社群九宮格切圖 =================
+    async function handleGridFileChange(selectedFile) {
+      if (!selectedFile) return;
+      state.gridFile = selectedFile;
+      state.gridZipUrl = null;
+      if (state.gridPreviewUrl) URL.revokeObjectURL(state.gridPreviewUrl);
+
+      const isHeic = selectedFile.name.toLowerCase().endsWith('.heic') || selectedFile.type === 'image/heic';
+      
+      $('drop-zone-grid').classList.add('hidden');
+      $('workbench-grid').classList.remove('hidden');
+      $('grid-img-container').classList.add('hidden');
+      $('grid-loader-spinner').classList.remove('hidden');
+
+      if (isHeic) {
+        if (!state.scriptsLoaded) {
+          showToast("解碼模組準備中，請稍候...", "info");
+          return;
+        }
+        state.isHeicProcessing = true;
+        try {
+          // 使用 v0.1.3 核心中介 PNG 機制進行極致 HEIC 解碼
+          const finalBlob = await decodeHeicToPngBlob(selectedFile);
+          state.gridPreviewUrl = URL.createObjectURL(finalBlob);
+          applyGridPreviewToContainer();
+          showToast("Apple HEIC 照片解析成功！已套用網格。", "success");
+        } catch (err) {
+          console.error(err);
+          showToast("HEIC 解析失敗，請確認照片是否損壞或重新上傳。", "error");
+          resetGridSelector();
+        } finally {
+          state.isHeicProcessing = false;
+        }
+      } else {
+        state.gridPreviewUrl = URL.createObjectURL(selectedFile);
+        applyGridPreviewToContainer();
+      }
+    }
+
+    function applyGridPreviewToContainer() {
+      $('grid-loader-spinner').classList.add('hidden');
+      $('grid-img-container').classList.remove('hidden');
+      $('img-grid-raw').src = state.gridPreviewUrl;
+      setGridZipUrl(null);
+      renderGridOverlay();
+    }
+
+    function renderGridOverlay() {
+      const overlay = $('grid-preview-overlay');
+      overlay.innerHTML = '';
+      
+      const { rows, cols } = getGridConfig();
+      overlay.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+      overlay.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+
+      const totalCells = rows * cols;
+      for (let i = 0; i < totalCells; i++) {
+        const cell = `
+          <div class="border border-dashed border-[#5a4538]/50 bg-[#5a4538]/[0.02] relative flex items-center justify-center">
+            <span class="bg-[#5a4538] text-white text-[10px] font-extrabold w-5 h-5 rounded-full flex items-center justify-center shadow-md">
+              #${i + 1}
+            </span>
+          </div>
+        `;
+        overlay.insertAdjacentHTML('beforeend', cell);
+      }
+
+      setTimeout(adjustGridOverlaySize, 50);
+    }
+
+    // 重新選擇九宮格圖片
+    function resetGridSelector() {
+      state.gridFile = null;
+      if (state.gridPreviewUrl) URL.revokeObjectURL(state.gridPreviewUrl);
+      state.gridPreviewUrl = null;
+      state.gridZipUrl = null;
+
+      $('workbench-grid').classList.add('hidden');
+      $('drop-zone-grid').classList.remove('hidden');
+      $('input-grid').value = '';
+    }
+
+    function setGridType(type) {
+      state.gridType = type;
+      setGridZipUrl(null);
+
+      const items = ['3x3', '3x2', '3x1', '2x2'];
+      items.forEach(it => {
+        const btn = $(`grid-${it}`);
+        const chk = btn.querySelector('.chk-icon-grid');
+        if (it === type) {
+          btn.className = "relative p-3.5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center font-bold border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm ring-1 ring-[#5a4538]/20";
+          chk.className = "chk-icon-grid absolute top-2 right-2 bg-[#5a4538] text-white p-0.5 rounded-full";
+          chk.innerHTML = `<i data-lucide="check" class="w-2.5 h-2.5"></i>`;
+        } else {
+          btn.className = "relative p-3.5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center font-bold border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]";
+          chk.className = "chk-icon-grid absolute top-2 right-2 w-3.5 h-3.5 rounded-full border border-[#ded5c5]";
+          chk.innerHTML = '';
+        }
+      });
+      renderGridOverlay();
+      lucide.createIcons();
+    }
+
+    function setGridFormat(fmt) {
+      state.gridFormat = fmt;
+      setGridZipUrl(null);
+
+      const formats = ['image/jpeg', 'image/png', 'image/webp'];
+      formats.forEach(f => {
+        const btnId = f === 'image/jpeg' ? 'grid-fmt-jpeg' : f === 'image/png' ? 'grid-fmt-png' : 'grid-fmt-webp';
+        const btn = $(btnId);
+        if (f === fmt) {
+          btn.className = "relative flex-1 py-2.5 rounded-xl border text-xs text-center font-bold transition-all flex items-center justify-center gap-1 border-[#5a4538] bg-[#5a4538]/5 text-[#3e2f24] shadow-sm ring-1 ring-[#5a4538]/20";
+          btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-[#5a4538]"></i> JPEG`;
+        } else {
+          btn.className = "relative flex-1 py-2.5 rounded-xl border text-xs text-center font-bold transition-all flex items-center justify-center gap-1 border-[#ded5c5] bg-[#fdfbf7] text-[#5a4538] hover:border-[#8c6d58]";
+          btn.innerHTML = `${f === 'image/jpeg' ? 'JPEG' : f === 'image/png' ? 'PNG' : 'WebP'}`;
+        }
+      });
+      lucide.createIcons();
+    }
+
+    function setGridZipUrl(url) {
+      state.gridZipUrl = url;
+      const area = $('grid-exec-area');
+      if (url) {
+        area.innerHTML = `
+          <div class="space-y-3 animate-fadeIn">
+            <a href="${url}" download="grid_split_photos.zip" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold rounded-2xl text-white bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 shadow-lg active:scale-95 transition-all">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              下載九宮格 ZIP 壓縮檔
+            </a>
+            
+            <div class="bg-[#ebdcc9]/20 border border-[#ded5c5] p-3.5 rounded-2xl space-y-1.5 text-left">
+              <span class="flex items-center gap-1 text-[10px] font-bold text-[#8c6d58]">
+                <i data-lucide="info" class="w-3.5 h-3.5"></i> IG 拼貼排版秘訣
+              </span>
+              <p class="text-[10px] text-[#705e52] font-medium leading-relaxed">
+                Instagram 個人主頁牆的排序是由下往上顯示。在發布照片時，<strong>請從最大的編號依序往前發布（例如 #9 ➜ #8 ➜ ... ➜ #1）</strong>，主頁才能拼出完美的連圖哦！
+              </p>
+            </div>
+          </div>
+        `;
+      } else {
+        area.innerHTML = `
+          <button onclick="startGridSplit()" id="btn-run-grid" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold rounded-2xl text-white bg-[#5a4538] hover:bg-[#48372c] transition-all">
+            <i data-lucide="scissors" class="w-4 h-4"></i> 𪚥 開始高清九格切圖
+          </button>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    async function startGridSplit() {
+      if (!state.gridPreviewUrl) {
+        showToast("請上傳一張要切分的相片！", "info");
+        return;
+      }
+      if (!state.scriptsLoaded) {
+        showToast("打包引擎模組尚未就緒，請稍候。", "info");
+        return;
+      }
+
+      state.isSplitting = true;
+      setGridZipUrl(null);
+
+      // 解鎖線程
+      await new Promise(r => requestAnimationFrame(r));
+
+      try {
+        const img = new Image();
+        img.src = state.gridPreviewUrl;
+        
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error("載入圖片失敗"));
+        });
+
+        const { rows, cols } = getGridConfig();
+        const cellWidth = img.width / cols;
+        const cellHeight = img.height / rows;
+        
+        const zip = new window.JSZip();
+        const ext = getExtension(state.gridFormat);
+        let count = 1;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const canvas = document.createElement('canvas');
+            canvas.width = cellWidth;
+            canvas.height = cellHeight;
+            const ctx = canvas.getContext('2d');
+
+            ctx.drawImage(
+              img,
+              c * cellWidth, r * cellHeight, cellWidth, cellHeight,
+              0, 0, cellWidth, cellHeight
+            );
+
+            const blob = await new Promise((resolve) => {
+              canvas.toBlob((b) => resolve(b), state.gridFormat, 0.92);
+            });
+
+            if (blob) {
+              const fileName = `grid_${String(count).padStart(2, '0')}${ext}`;
+              zip.file(fileName, blob);
+            }
+            count++;
+          }
+        }
+
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(zipBlob);
+        setGridZipUrl(url);
+        showToast("九宮格切割完成！已成功打包 ZIP。", "success");
+      } catch (err) {
+        console.error(err);
+        showToast("切分裁切中發生未知錯誤，請重試。", "error");
+      } finally {
+        state.isSplitting = false;
+        setGridZipUrl(state.gridZipUrl); 
+      }
+    }
+
+
+    // ================= 4. 圖片轉 GIF =================
+    async function handleGifFiles(newFiles) {
+      if (newFiles.length === 0) return;
+      setGifResultUrl(null);
+
+      const listObjects = [];
+      for (let i = 0; i < newFiles.length; i++) {
+        const file = newFiles[i];
+        const isHeic = file.name.toLowerCase().endsWith('.heic') || file.type === 'image/heic';
+        let previewUrl = null;
+
+        if (isHeic) {
+          if (!state.scriptsLoaded) {
+            showToast("解碼模組準備中，請稍候...", "info");
+            continue;
+          }
+          try {
+            const pngBlob = await decodeHeicToPngBlob(file);
+            previewUrl = URL.createObjectURL(pngBlob);
+          } catch (e) {
+            console.error(e);
+            showToast(`無法解析 HEIC 照片: ${file.name}`, "error");
+            continue;
+          }
+        } else {
+          previewUrl = URL.createObjectURL(file);
+        }
+
+        listObjects.push({
+          id: Math.random().toString(36).substr(2, 9),
+          originalFile: file,
+          name: file.name,
+          previewUrl: previewUrl,
+          size: (file.size / 1024 / 1024).toFixed(2) + ' MB'
+        });
+      }
+
+      state.gifFiles = [...state.gifFiles, ...listObjects];
+      $('workbench-gif').classList.remove('hidden');
+      renderGifList();
+      showToast(`成功匯入 GIF 影格相片 ${listObjects.length} 張！`, "success");
+    }
+
+    function removeGifFile(id) {
+      const target = state.gifFiles.find(f => f.id === id);
+      if (target && target.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      state.gifFiles = state.gifFiles.filter(f => f.id !== id);
+      setGifResultUrl(null);
+      if (state.gifFiles.length === 0) {
+        $('workbench-gif').classList.add('hidden');
+      } else {
+        renderGifList();
+      }
+    }
+
+    function moveGifUp(index) {
+      if (index === 0) return;
+      const copy = [...state.gifFiles];
+      const temp = copy[index];
+      copy[index] = copy[index - 1];
+      copy[index - 1] = temp;
+      state.gifFiles = copy;
+      setGifResultUrl(null);
+      renderGifList();
+    }
+
+    // 將大圖在前端預壓縮成縮圖，再傳遞給 gifshot，這能完美阻斷 V8 引擎 OOM 崩潰
+    async function compressImageForGif(imgUrl, maxW, maxH) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = maxW;
+          canvas.height = maxH;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, maxW, maxH);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = imgUrl;
+      });
+    }
+
+    function moveGifDown(index) {
+      if (index === state.gifFiles.length - 1) return;
+      const copy = [...state.gifFiles];
+      const temp = copy[index];
+      copy[index] = copy[index + 1];
+      copy[index + 1] = temp;
+      state.gifFiles = copy;
+      setGifResultUrl(null);
+      renderGifList();
+    }
+
+    // 影格徹底重設
+    function clearAllGif() {
+      state.gifFiles.forEach(f => {
+        if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+      });
+      state.gifFiles = [];
+      setGifResultUrl(null);
+      $('workbench-gif').classList.add('hidden');
+    }
+
+    function renderGifList() {
+      $('title-gif-count').innerText = `GIF 動畫影格排序（${state.gifFiles.length}）`;
+      const ul = $('list-gif');
+      ul.innerHTML = '';
+
+      state.gifFiles.forEach((file, idx) => {
+        const liHtml = `
+          <li class="flex items-center justify-between p-3 bg-[#ebdcc9]/20 border border-[#ded5c5]/40 rounded-2xl hover:bg-[#ebdcc9]/40 transition-all">
+            <div class="flex items-center gap-3 truncate flex-1 mr-2">
+              <span class="text-xs font-bold text-[#8c6d58] w-5 text-center">#${idx + 1}</span>
+              <img src="${file.previewUrl}" alt="" class="w-12 h-12 rounded-xl object-cover border border-[#ded5c5] bg-white shadow-inner">
+              <div class="truncate flex-1">
+                <p class="text-xs font-bold text-[#3e2f24] truncate">${file.name}</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">${file.size}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <button onclick="moveGifUp(${idx})" ${idx === 0 ? 'disabled' : ''} class="p-1.5 text-slate-400 bg-white border border-[#ded5c5] hover:border-[#8c6d58] hover:text-[#8c6d58] rounded-lg disabled:opacity-20 active:scale-95" title="上移">
+                <i data-lucide="arrow-up" class="w-4 h-4"></i>
+              </button>
+              <button onclick="moveGifDown(${idx})" ${idx === state.gifFiles.length - 1 ? 'disabled' : ''} class="p-1.5 text-slate-400 bg-white border border-[#ded5c5] hover:border-[#8c6d58] hover:text-[#8c6d58] rounded-lg disabled:opacity-20 active:scale-95" title="下移">
+                <i data-lucide="arrow-down" class="w-4 h-4"></i>
+              </button>
+              <button onclick="removeGifFile('${file.id}')" class="p-1.5 text-rose-500 bg-white border border-[#ded5c5] hover:border-rose-600 hover:bg-rose-50 rounded-lg active:scale-95" title="移除">
+                <i data-lucide="trash-2" class="w-4.5 h-4.5"></i>
+              </button>
+            </div>
+          </li>
+        `;
+        ul.insertAdjacentHTML('beforeend', liHtml);
+      });
+      lucide.createIcons();
+    }
+
+    function setGifResultUrl(url) {
+      state.gifResultUrl = url;
+      const area = $('gif-exec-area');
+      if (url) {
+        area.innerHTML = `
+          <div class="space-y-4 animate-fadeIn">
+            <a href="${url}" download="animated_capture_${Date.now()}.gif" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-xs font-bold rounded-2xl text-white bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 shadow-lg active:scale-95 transition-all">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              下載動態 GIF 檔
+            </a>
+
+            <div class="space-y-1.5 bg-[#ebdcc9]/20 p-3 rounded-2xl border border-[#ded5c5]">
+              <span class="text-[10px] font-bold text-[#8c6d58] flex items-center gap-1">
+                <i data-lucide="check" class="w-4 h-4"></i> 動畫重播預覽
+              </span>
+              <div class="max-h-[160px] overflow-auto rounded-xl border border-[#ded5c5] bg-white mt-1.5 p-2 flex justify-center items-center">
+                <img src="${url}" alt="GIF Result" class="max-w-full max-h-[140px] object-contain">
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        area.innerHTML = `
+          <button onclick="startCreatingGif()" id="btn-run-gif" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold rounded-2xl text-white bg-[#5a4538] hover:bg-[#48372c] transition-all">
+            <i data-lucide="film" class="w-4 h-4"></i> 開始製作動態 GIF
+          </button>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function base64ToBlob(base64, mimeType) {
+      const byteCharacters = atob(base64.split(',')[1]);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      return new Blob([byteArray], {type: mimeType});
+    }
+
+    async function startCreatingGif() {
+      if (state.gifFiles.length < 2) {
+        showToast("製作動態 GIF 至少需要 2 張照片！", "info");
+        return;
+      }
+      if (!window.gifshot) {
+        showToast("GIF 製作引擎尚未載入完成，請稍候。", "info");
+        return;
+      }
+
+      state.isGifCreating = true;
+      setGifResultUrl(null);
+      
+      const runBtn = $('btn-run-gif');
+      runBtn.disabled = true;
+      runBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 正在智慧預壓縮影格...`;
+      lucide.createIcons();
+
+      try {
+        const intervalInSeconds = state.gifDelay / 1000;
+        
+        const compressedUrls = [];
+        for (let i = 0; i < state.gifFiles.length; i++) {
+          const compressed = await compressImageForGif(state.gifFiles[i].previewUrl, state.gifWidth, state.gifHeight);
+          compressedUrls.push(compressed);
+        }
+
+        runBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 正在編譯 GIF 動畫中...`;
+        lucide.createIcons();
+        await new Promise(r => setTimeout(r, 100));
+
+        // 核心修正：將 numWorkers 重新設定為正常的 2，防止除以零(numWorkers:0)引發的死迴圈
+        window.gifshot.createGIF({
+          images: compressedUrls,
+          gifWidth: state.gifWidth,
+          gifHeight: state.gifHeight,
+          interval: intervalInSeconds,
+          numWorkers: 2,
+          keepCameraOn: false
+        }, (obj) => {
+          if (!obj.error) {
+            const gifBlob = base64ToBlob(obj.image, 'image/gif');
+            const localUrl = URL.createObjectURL(gifBlob);
+            setGifResultUrl(localUrl);
+            showToast("動態 GIF 動畫製作成功！", "success");
+          } else {
+            console.error(obj.error);
+            showToast("GIF 渲染時發生錯誤。", "error");
+          }
+          state.isGifCreating = false;
+          runBtn.disabled = false;
+          setGifResultUrl(state.gifResultUrl); 
+        });
+
+      } catch (err) {
+        console.error(err);
+        showToast("製作 GIF 失敗，請確認檔案格式是否相容。", "error");
+        state.isGifCreating = false;
+        runBtn.disabled = false;
+        setGifResultUrl(null);
+      }
+    }
+  </script>
+</body>
+</html>
